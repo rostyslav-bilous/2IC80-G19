@@ -10,7 +10,7 @@ const parser = new Parser();
 app.post('/evaluate', (req, res) => {
   try {
     const expr = parser.parse(req.body.expression);
-    const context = { x: 3, require};     // just expose Node's require function
+    const context = { x: 3, process};     // just expose Node's require function
     res.json({ result: expr.evaluate(context).toString() });
   } catch (err) {
     res.status(400).json({ error: err.message });
