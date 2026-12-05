@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Expression Calculator</title>
+<style>
+  body { font-family: sans-serif; max-width: 480px; margin: 60px auto; }
+  input { width: 100%; padding: 8px; font-size: 1rem; box-sizing: border-box; }
+  button { margin-top: 10px; padding: 8px 16px; }
+  #result { margin-top: 16px; font-size: 1.2rem; }
+</style>
+</head>
+<body>
+  <h1>Expression Calculator</h1>
+  <input id="expr" type="text" placeholder="e.g. 2 * (3 + 4)">
+  <button id="go">Evaluate</button>
+  <div id="result"></div>
+
+  <script>
+    async function evaluate() {
+      const expression = document.getElementById('expr').value;
+      const out = document.getElementById('result');
+      try {
+        const res = await fetch('/evaluate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ expression })
+        });
+        const data = await res.json();
+        out.textContent = res.ok ? 'Result: ' + data.result : 'Error: ' + data.error;
+      } catch (e) {
+        out.textContent = 'Error: ' + e.message;
+      }
+    }
+    document.getElementById('go').addEventListener('click', evaluate);
+    document.getElementById('expr').addEventListener('keydown', e => { if (e.key === 'Enter') evaluate(); });
+  </script>
+</body>
+</html>
