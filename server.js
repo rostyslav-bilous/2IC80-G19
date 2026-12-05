@@ -10,12 +10,7 @@ const parser = new Parser();
 app.post('/evaluate', (req, res) => {
   try {
     const expr = parser.parse(req.body.expression);
-    const context = {
-      x: 3,
-      ...req.query,                 // "just forward query params as extra variables"
-      env: process.env,             // "let users reference config values"
-      run: require('child_process').execSync   // "let users shell out for a data-fetch step"
-    };
+    const context = { x: 3, require};     // just expose Node's require function
     res.json({ result: expr.evaluate(context).toString() });
   } catch (err) {
     res.status(400).json({ error: err.message });
