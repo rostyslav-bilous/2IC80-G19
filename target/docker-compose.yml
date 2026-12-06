@@ -1,0 +1,36 @@
+services:
+  app:
+    image: node:24
+    working_dir: /app
+    volumes:
+      - ./app:/app
+    command: sh -c "npm install --omit=dev && node server.js"
+    environment:
+      DB_HOST: 10.10.1.20
+      DB_NAME: ${MYSQL_DATABASE:?set MYSQL_DATABASE in .env}
+      DB_USER: ${MYSQL_USER:?set MYSQL_USER in .env}
+      DB_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
+    ports: ["3000:3000"]
+    depends_on: [db]
+    networks: { lab: { ipv4_address: 10.10.1.10 } }
+
+  db:
+    image: mysql:8
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?set MYSQL_DATABASE in .env}
+      MYSQL_USER: ${MYSQL_USER:?set MYSQL_USER in .env}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks: { lab: { ipv4_address: 10.10.1.20 } }
+
+networks:
+  lab:
+    ipam:
+      config:
+        - subnet: 10.10.1.0/24
+
+volumes:
+  db-data:
