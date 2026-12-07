@@ -56,7 +56,12 @@ app.use(express.json());
 app.get("/", (req, res) => {
   res.json({
     status: "ok",
-    endpoints: ["GET /health", "GET /notes", "POST /notes {text}"],
+    endpoints: [
+      "GET /health",
+      "GET /notes",
+      "GET /notes/search?q=",
+      "POST /notes {text}",
+    ],
   });
 });
 
@@ -72,6 +77,19 @@ app.get("/health", async (req, res) => {
 app.get("/notes", async (req, res) => {
   const [rows] = await pool.query("SELECT * FROM notes ORDER BY id DESC");
   res.json(rows);
+});
+
+// Search notes by substring. The query string is assembled with
+// mysql.format(), which is re-exported straight from SqlString (the
+// sql-escaper package), so this endpoint exercises the library on every call.
+app.get("/notes/search", async (req, res) => {
+  const q = typeof req.query.q === "string" ? req.query.q : "";
+  const sql = mysql.format(
+    "SELECT * FROM notes WHERE text LIKE ? ORDER BY id DESC",
+    [`%${q}%`],
+  );
+  const [rows] = await pool.query(sql);
+  res.json({ q, sql, rows });
 });
 
 app.post("/notes", async (req, res) => {
