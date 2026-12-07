@@ -11,7 +11,11 @@ services:
       DB_USER: ${MYSQL_USER:?set MYSQL_USER in .env}
       DB_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
     ports: ["3000:3000"]
-    depends_on: [db]
+    depends_on:
+      db:
+        condition: service_started
+      registry:
+        condition: service_healthy
     networks: { lab: { ipv4_address: 10.10.1.10 } }
 
   db:
@@ -26,6 +30,27 @@ services:
       - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     networks: { lab: { ipv4_address: 10.10.1.20 } }
 
+  registry:
+    image: verdaccio/verdaccio:6
+    volumes:
+      - ./verdaccio/config.yaml:/verdaccio/conf/config.yaml:ro
+      - verdaccio-storage:/verdaccio/storage
+    # Publish to the host on loopback only, so you can `npm publish` from the
+    # host. Other containers reach it over the lab network as host "registry".
+    ports:
+      - "127.0.0.1:4873:4873"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('http').get('http://localhost:4873/-/ping',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    networks: { lab: { ipv4_address: 10.10.1.30 } }
+
 networks:
   lab:
     ipam:
@@ -34,3 +59,4 @@ networks:
 
 volumes:
   db-data:
+  verdaccio-storage:

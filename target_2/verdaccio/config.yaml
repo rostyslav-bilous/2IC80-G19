@@ -1,0 +1,60 @@
+# Verdaccio 6 config for the lab local registry.
+#
+# Goal: be the AUTHORITATIVE source for sql-escaper (our TARGET_PACKAGE) while
+# transparently proxying every other dependency from the public npm registry so
+# the backend still installs normally.
+
+# Where published packages and cached proxy tarballs are stored. Backed by a
+# named Docker volume (see docker-compose.yml: verdaccio-storage).
+storage: /verdaccio/storage
+
+# Listen on all interfaces inside the container so other services on the lab
+# network (and the 127.0.0.1-bound host publish) can reach us.
+listen: 0.0.0.0:4873
+
+# --- Auth -----------------------------------------------------------------
+# Lab choice: ONE htpasswd user, created on first `npm adduser`.
+#
+# Why not fully anonymous publish? The packages blocks below grant publish to
+# "$all" (which includes anonymous), and Verdaccio would accept it, but the npm
+# CLI itself refuses to publish without a token (ENEEDAUTH). So the simplest
+# path that actually works end-to-end is a single self-registered htpasswd user:
+#   npm adduser --registry http://localhost:4873
+# Reads stay anonymous (access: $all), so the backend needs no credentials to
+# install. max_users caps self-registration.
+auth:
+  htpasswd:
+    file: /verdaccio/storage/htpasswd
+    max_users: 1000
+
+# --- Uplinks --------------------------------------------------------------
+uplinks:
+  npmjs:
+    url: https://registry.npmjs.org/
+    maxage: 60m
+
+# --- Package rules --------------------------------------------------------
+packages:
+  # TARGET_PACKAGE: served ONLY from our local storage. No `proxy` key, so a
+  # miss here NEVER falls through to real npm. Whatever we publish is what the
+  # lab serves.
+  'sql-escaper':
+    access: $all
+    publish: $all
+    unpublish: $all
+    # (intentionally no `proxy:` -> local copy is authoritative)
+
+  # Everything else: proxy to public npm so normal deps (express, mysql2, ...)
+  # resolve as usual. Verdaccio caches these in storage after first fetch.
+  '**':
+    access: $all
+    publish: $all
+    unpublish: $all
+    proxy: npmjs
+
+# --- Misc -----------------------------------------------------------------
+# Keep the web UI on so you can browse http://localhost:4873 from the host.
+web:
+  title: Lab Local Registry
+
+log: { type: stdout, format: pretty, level: http }
